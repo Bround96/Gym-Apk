@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+	<link rel="manifest" href="manifest.json">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="theme-color" content="#ff4757">
+	<link rel="apple-touch-icon" href="icon-192.png">
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Gym Pro v8.6</title>
+    <style>
+        :root { --primary: #ff4757; --bg: #121212; --card-bg: #1f1f1f; --text: #ffffff; --gray: #aaaaaa; --success: #2ed573; --blue: #3742fa; }
+        body { background-color: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; padding-bottom: 50px; }
+        
+        /* ZEGAR */
+        #timer-container { background: #1f1f1f; padding: 10px; text-align: center; border-bottom: 2px solid var(--primary); position: sticky; top: 0; z-index: 1000; }
+        #workout-timer { font-size: 24px; font-weight: bold; color: var(--primary); margin-bottom: 5px; }
+        .timer-btns { display: flex; justify-content: center; gap: 5px; }
+        .t-btn { padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; font-size: 11px; }
+        
+        /* NAV */
+        .nav-tabs { display: flex; background: #1f1f1f; justify-content: space-around; position: sticky; top: 92px; z-index: 999; border-bottom: 1px solid #333; }
+        .tab-btn { background: none; border: none; color: var(--gray); padding: 12px 5px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .tab-btn.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+        .tab-content { display: none; padding: 15px; }
+        .tab-content.active { display: block; }
+
+        /* INTERFEJS */
+        .item-container { background: var(--card-bg); margin-bottom: 10px; border-radius: 8px; border: 1px solid #333; overflow: hidden; }
+        .header-row { padding: 10px; background: #2c2c2c; display: flex; justify-content: space-between; align-items: center; cursor: pointer; gap: 8px; }
+        .details-content { padding: 12px; border-top: 1px solid #444; }
+        .hidden { display: none !important; }
+        
+        input, select { background: #2c2c2c; border: 1px solid #444; color: white; padding: 8px; border-radius: 6px; margin: 3px 0; width: 100%; box-sizing: border-box; font-size: 14px; }
+        
+        /* SERIE W JEDNEJ LINII */
+        .set-row { display: flex; align-items: center; gap: 5px; margin-bottom: 5px; background: #181818; padding: 6px; border-radius: 6px; flex-wrap: nowrap; }
+        .set-num { font-size: 11px; color: var(--primary); font-weight: bold; min-width: 15px; }
+        .check-warm { width: 18px; height: 18px; flex-shrink: 0; cursor: pointer; }
+        .inp-pow { width: 50px; flex-shrink: 0; }
+        .inp-kg { width: 55px; flex-shrink: 0; }
+        .inp-not { flex-grow: 1; min-width: 40px; }
+        .work-border { border-left: 3px solid var(--success); }
+
+        /* KATALOG */
+        .cat-scroll { display: flex; overflow-x: auto; gap: 8px; padding: 10px 0; align-items: center; }
+        .cat-chip { border: 1px solid #444; padding: 6px 15px; border-radius: 20px; white-space: nowrap; font-size: 12px; cursor: pointer; color: var(--gray); }
+        .cat-chip.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .cat-input-edit { background: transparent; border: none; color: white; font-size: 14px; width: 100%; }
+
+        /* KALENDARZ */
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+        .calendar-day { padding: 12px 0; background: #2c2c2c; border-radius: 6px; position: relative; cursor: pointer; font-weight: bold; min-height: 45px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .has-workout { border: 1px solid var(--primary); background: #251818 !important; }
+        .dot { width: 6px; height: 6px; background: var(--primary); border-radius: 50%; margin-top: 4px; }
+
+        .btn-add { background: var(--success); color: white; border: none; padding: 10px; border-radius: 8px; width: 100%; margin: 5px 0; font-weight: bold; cursor: pointer; }
+        .btn-del { background: var(--primary); color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+        
+        #search-modal { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.95); z-index: 2000; display:none; padding: 20px; box-sizing: border-box; }
+    </style>
+</head>
+<body>
+
+    <div id="timer-container">
+        <div id="workout-timer">00:00:00</div>
+        <div class="timer-btns">
+            <button class="t-btn" style="background: var(--success)" onclick="startTimer()">Start</button>
+            <button class="t-btn" style="background: #ffa502" onclick="stopTimer()">Stop</button>
+            <button class="t-btn" style="background: var(--blue)" onclick="finishWorkout()">Zakończ</button>
+            <button class="t-btn" style="background: #57606f" onclick="resetTimer()">Reset</button>
+        </div>
+    </div>
+
+    <div class="nav-tabs">
+        <button class="tab-btn active" onclick="openTab('trening')">Trening</button>
+        <button class="tab-btn" onclick="openTab('kalendarz')">Kalendarz</button>
+        <button class="tab-btn" onclick="openTab('katalog')">Katalog</button>
+    </div>
+
+    <div id="trening" class="tab-content active"><div id="days-list"></div><button class="btn-add" onclick="addTrainingDay()">+ Dodaj Nowy Plan</button></div>
+    <div id="kalendarz" class="tab-content"><h3 id="current-month" style="text-align: center; color: var(--primary);"></h3><div class="calendar-grid" style="color:var(--gray); font-size:11px; margin-bottom:10px;"><span>Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span><span>So</span><span>Nd</span></div><div id="calendar-days" class="calendar-grid"></div><div id="day-details" class="hidden" style="background:#1f1f1f; padding:15px; border-radius:12px; margin-top:20px; border-left: 5px solid var(--primary);"></div></div>
+    <div id="katalog" class="tab-content"><div class="cat-scroll"><div id="cat-filters" style="display:flex; gap:8px;"></div><button onclick="addNewCategory()" style="background:#444; border:none; color:white; width:30px; height:30px; border-radius:50%; flex-shrink:0;">+</button></div><div id="catalog-items" style="margin-top:10px"></div><hr style="border:0; border-top:1px solid #333; margin:20px 0;"><input type="text" id="new-ex-name" placeholder="Nazwa ćwiczenia"><select id="new-ex-cat"></select><button class="btn-add" onclick="addNewExerciseToCatalog()">Dodaj do Katalogu</button></div>
+
+    <div id="search-modal"><h3>Wybierz</h3><input type="text" id="modal-search-input" placeholder="Szukaj..." oninput="renderModalList()"><div id="modal-list" style="margin:15px 0"></div><button class="btn-add" style="background:var(--primary)" onclick="document.getElementById('search-modal').style.display='none'">Anuluj</button></div>
+
+    <script>
+        function getFormattedDate(dateObj = new Date()) {
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const y = dateObj.getFullYear();
+            return `${d}.${m}.${y}`;
+        }
+
+        let state = JSON.parse(localStorage.getItem('gymAppDataV14')) || {
+            days: [],
+            catalog: [{id: Date.now(), name: 'Wyciskanie hantli', cat: 'Klatka'}],
+            categories: ['Wszystkie', 'Klatka', 'Plecy', 'Nogi', 'Barki', 'Biceps', 'Triceps'],
+            activeCatFilter: 'Wszystkie',
+            history: []
+        };
+
+        function save() { localStorage.setItem('gymAppDataV14', JSON.stringify(state)); }
+
+        // TIMER
+        let timerInterval, seconds = 0;
+        function startTimer() { clearInterval(timerInterval); timerInterval = setInterval(() => { seconds++; updateTimerDisp(); }, 1000); }
+        function stopTimer() { clearInterval(timerInterval); }
+        function resetTimer() { stopTimer(); seconds=0; updateTimerDisp(); }
+        function updateTimerDisp() {
+            let h=String(Math.floor(seconds/3600)).padStart(2,'0'), m=String(Math.floor((seconds%3600)/60)).padStart(2,'0'), s=String(seconds%60).padStart(2,'0');
+            document.getElementById('workout-timer').innerText = `${h}:${m}:${s}`;
+        }
+
+        function finishWorkout() {
+            stopTimer();
+            const today = getFormattedDate();
+            let currentPlanName = "Trening";
+            const activePlan = state.days.find(d => !d.collapsed);
+            if(activePlan) currentPlanName = activePlan.name || "Bez nazwy";
+            const record = { date: today, planName: currentPlanName, duration: document.getElementById('workout-timer').innerText };
+            const idx = state.history.findIndex(h => h.date === today);
+            if(idx > -1) state.history[idx] = record; else state.history.push(record);
+            save(); alert("Trening zapisany!"); renderCalendar();
+        }
+
+        // KALENDARZ
+        function renderCalendar() {
+            const now = new Date();
+            const month = now.getMonth();
+            const year = now.getFullYear();
+            const monthNames = ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"];
+            document.getElementById('current-month').innerText = `${monthNames[month]} ${year}`;
+            const firstDay = new Date(year, month, 1).getDay();
+            const shift = firstDay === 0 ? 6 : firstDay - 1;
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            let html = '';
+            for(let i=0; i<shift; i++) html += '<div class="calendar-day empty"></div>';
+            for(let d=1; d<=daysInMonth; d++) {
+                const dateKey = `${String(d).padStart(2,'0')}.${String(month+1).padStart(2,'0')}.${year}`;
+                const hasWorkout = state.history.find(h => h.date === dateKey);
+                html += `<div class="calendar-day ${hasWorkout ? 'has-workout' : ''}" onclick="showDayDetails('${dateKey}')">${d}${hasWorkout ? '<div class="dot"></div>' : ''}</div>`;
+            }
+            document.getElementById('calendar-days').innerHTML = html;
+        }
+
+        function showDayDetails(date) {
+            const h = state.history.find(x => x.date === date);
+            const box = document.getElementById('day-details');
+            box.classList.remove('hidden');
+            box.innerHTML = h ? `<strong>${date}</strong><br>Plan: <b>${h.planName}</b><br>Czas: <b>${h.duration}</b>` : `<strong>${date}</strong><br>Brak treningu.`;
+        }
+
+        // KATALOG
+        function renderCatalog() {
+            document.getElementById('cat-filters').innerHTML = state.categories.map(c => `<div class="cat-chip ${state.activeCatFilter===c?'active':''}" onclick="state.activeCatFilter='${c}'; renderCatalog()">${c}</div>`).join('');
+            const filtered = state.activeCatFilter === 'Wszystkie' ? state.catalog : state.catalog.filter(i => i.cat === state.activeCatFilter);
+            document.getElementById('catalog-items').innerHTML = filtered.map(i => `
+                <div class="header-row" style="margin-top:5px; cursor:default">
+                    <input type="text" class="cat-input-edit" value="${i.name}" onchange="updateCatalogName(${i.id}, this.value)">
+                    <small style="color:var(--gray); margin-right:10px;">${i.cat}</small>
+                    <button class="btn-del" onclick="removeFromCatalog(${i.id})">usuń</button>
+                </div>`).join('');
+            document.getElementById('new-ex-cat').innerHTML = state.categories.filter(c=>c!=='Wszystkie').map(c=>`<option value="${c}">${c}</option>`).join('');
+        }
+        function updateCatalogName(id, newName) { const item = state.catalog.find(i => i.id === id); if(item) { item.name = newName; save(); } }
+        function removeFromCatalog(id) { if(confirm("Usunąć?")) { state.catalog = state.catalog.filter(i => i.id !== id); save(); renderCatalog(); } }
+        function addNewExerciseToCatalog() {
+            const name = document.getElementById('new-ex-name').value;
+            const cat = document.getElementById('new-ex-cat').value;
+            if(name) { state.catalog.push({ id: Date.now(), name, cat }); save(); renderCatalog(); document.getElementById('new-ex-name').value = ''; }
+        }
+        function addNewCategory() { const n = prompt("Nowa kategoria:"); if(n) { state.categories.push(n); save(); renderCatalog(); } }
+
+        // TRENING
+        function renderTrening() {
+            const list = document.getElementById('days-list');
+            list.innerHTML = state.days.map(day => `
+                <div class="item-container">
+                    <div class="header-row" onclick="toggleCollapse(${day.id}, 'day')">
+                        <input type="text" value="${day.name}" placeholder="Nazwa planu..." onchange="updateDayName(${day.id}, this.value)" onclick="event.stopPropagation()">
+                        <button class="btn-del" onclick="event.stopPropagation(); remove('day', ${day.id})">X</button>
+                    </div>
+                    <div class="details-content ${day.collapsed ? 'hidden' : ''}">
+                        ${day.exercises.map(ex => `
+                            <div class="item-container" style="background:#252525">
+                                <div class="header-row" onclick="toggleCollapse(${ex.id}, 'ex', ${day.id})">
+                                    <button class="btn-del" style="background:var(--blue)" onclick="event.stopPropagation(); openSearch(${day.id}, ${ex.id})">🔍</button>
+                                    <span style="flex:1">${ex.name || 'Wybierz ćwiczenie'}</span>
+                                    <button class="btn-del" onclick="event.stopPropagation(); remove('ex', ${day.id}, ${ex.id})">X</button>
+                                </div>
+                                <div class="details-content ${ex.collapsed ? 'hidden' : ''}">
+                                    <div style="display:flex; gap:5px; margin-bottom:10px;">
+                                        <input type="text" placeholder="Powt" value="${ex.repsRange || ''}" onchange="updateExProp(${day.id}, ${ex.id}, 'repsRange', this.value)">
+                                        <input type="text" placeholder="Tempo" value="${ex.tempo || ''}" onchange="updateExProp(${day.id}, ${ex.id}, 'tempo', this.value)">
+                                        <input type="text" placeholder="Przerwa" value="${ex.rest || ''}" onchange="updateExProp(${day.id}, ${ex.id}, 'rest', this.value)">
+                                    </div>
+                                    <button class="btn-add" style="background:var(--blue)" onclick="startNewSession(${day.id}, ${ex.id})">+ NOWA SESJA</button>
+                                    ${ex.sessions.map(sess => `
+                                        <div class="session-block">
+                                            <div class="header-row" style="background:#141414; padding:5px 10px" onclick="toggleCollapse(${sess.id}, 'sess', ${day.id}, ${ex.id})">
+                                                <span style="font-size:12px; color:var(--primary)">📅 ${sess.date}</span>
+                                                <button class="btn-del" style="padding:2px 6px; font-size:10px" onclick="event.stopPropagation(); remove('sess', ${day.id}, ${ex.id}, ${sess.id})">usuń</button>
+                                            </div>
+                                            <div class="${sess.collapsed ? 'hidden' : ''}" style="padding:10px">
+                                                ${sess.sets.map((set, idx) => `
+                                                    <div class="set-row ${!set.isWarmup ? 'work-border' : ''}">
+                                                        <span class="set-num">${idx+1}.</span>
+                                                        <input type="checkbox" class="check-warm" ${set.isWarmup ? 'checked' : ''} onchange="updateSet(${day.id}, ${ex.id}, ${sess.id}, ${set.id}, 'isWarmup', this.checked)">
+                                                        <input type="number" class="inp-pow" placeholder="Powtórzenia" value="${set.reps}" onchange="updateSet(${day.id}, ${ex.id}, ${sess.id}, ${set.id}, 'reps', this.value)">
+                                                        <input type="number" class="inp-kg" placeholder="kg" value="${set.weight}" onchange="updateSet(${day.id}, ${ex.id}, ${sess.id}, ${set.id}, 'weight', this.value)">
+                                                        <input type="text" class="inp-not" placeholder="Notatka" value="${set.note}" onchange="updateSet(${day.id}, ${ex.id}, ${sess.id}, ${set.id}, 'note', this.value)">
+                                                        <button class="btn-del" style="padding:2px 6px" onclick="remove('set', ${day.id}, ${ex.id}, ${sess.id}, ${set.id})">×</button>
+                                                    </div>`).join('')}
+                                                <button class="btn-add" style="padding:6px; font-size:11px" onclick="addSetToSession(${day.id}, ${ex.id}, ${sess.id})">+ Dodaj Serię</button>
+                                            </div>
+                                        </div>`).join('')}
+                                </div>
+                            </div>`).join('')}
+                        <button class="btn-add" style="background:#444" onclick="addExerciseToDay(${day.id})">+ Dodaj Ćwiczenie</button>
+                    </div>
+                </div>`).join('');
+            save();
+        }
+
+        // HELPERS
+        function openTab(name) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(name).classList.add('active');
+            event.currentTarget.classList.add('active');
+            if(name === 'kalendarz') renderCalendar();
+            if(name === 'katalog') renderCatalog();
+        }
+        function updateDayName(id, val) { const d=state.days.find(x=>x.id===id); if(d) d.name = val; save(); }
+        function updateExProp(dId, eId, p, v) { const d=state.days.find(x=>x.id===dId); if(d){ const e=d.exercises.find(x=>x.id===eId); if(e) e[p]=v; } save(); }
+        function updateSet(dId, eId, sId, stId, p, v) {
+            const d=state.days.find(x=>x.id===dId);
+            if(d){ const e=d.exercises.find(x=>x.id===eId);
+            if(e){ const s=e.sessions.find(x=>x.id===sId);
+            if(s){ const st=s.sets.find(x=>x.id===stId);
+            if(st) st[p]=v; }}}
+            if(p==='isWarmup') renderTrening(); else save();
+        }
+        function toggleCollapse(id, type, dId, eId) {
+            if(type==='day') { const x=state.days.find(d=>d.id===id); if(x) x.collapsed = !x.collapsed; }
+            if(type==='ex') { const x=state.days.find(d=>d.id===dId).exercises.find(e=>e.id===id); if(x) x.collapsed = !x.collapsed; }
+            if(type==='sess') { const x=state.days.find(d=>d.id===dId).exercises.find(e=>e.id===eId).sessions.find(s=>s.id===id); if(x) x.collapsed = !x.collapsed; }
+            renderTrening();
+        }
+        function remove(type, dId, eId, sId, stId) {
+            if(type==='day' && confirm('Usunąć?')) state.days = state.days.filter(x=>x.id!==dId);
+            if(type==='ex') { const d=state.days.find(x=>x.id===dId); d.exercises = d.exercises.filter(x=>x.id!==eId); }
+            if(type==='sess') { const d=state.days.find(x=>x.id===dId); const e=d.exercises.find(x=>x.id===eId); e.sessions = e.sessions.filter(x=>x.id!==sId); }
+            if(type==='set') { const d=state.days.find(x=>x.id===dId); const e=d.exercises.find(x=>x.id===eId); const s=e.sessions.find(x=>x.id===sId); s.sets = s.sets.filter(x=>x.id!==stId); }
+            renderTrening();
+        }
+        function addTrainingDay() { state.days.push({ id: Date.now(), name: '', exercises: [], collapsed: false }); renderTrening(); }
+        function addExerciseToDay(dayId) { state.days.find(d => d.id === dayId).exercises.push({ id: Date.now(), name: '', tempo: '', rest: '', repsRange: '', sessions: [], collapsed: false }); renderTrening(); }
+        function startNewSession(dayId, exId) { const ex = state.days.find(d => d.id === dayId).exercises.find(e => e.id === exId); ex.sessions.unshift({ id: Date.now(), date: getFormattedDate(), sets: [], collapsed: false }); renderTrening(); }
+        function addSetToSession(dayId, exId, sessId) { state.days.find(d=>d.id===dayId).exercises.find(e=>e.id===exId).sessions.find(s=>s.id===sessId).sets.push({ id: Date.now(), weight: '', reps: '', note: '', isWarmup: false }); renderTrening(); }
+
+        let searchTarget = {};
+        function openSearch(dId, eId) { searchTarget = {dId, eId}; document.getElementById('search-modal').style.display='block'; renderModalList(); }
+        function renderModalList() {
+            const q = document.getElementById('modal-search-input').value.toLowerCase();
+            document.getElementById('modal-list').innerHTML = state.catalog.filter(i=>i.name.toLowerCase().includes(q)).map(i=>`<div class="header-row" style="margin-bottom:5px" onclick="selectEx('${i.name}')">${i.name}</div>`).join('');
+        }
+        function selectEx(name) { const d=state.days.find(x=>x.id===searchTarget.dId); if(d){ const e=d.exercises.find(x=>x.id===searchTarget.eId); if(e) e.name=name; } document.getElementById('search-modal').style.display='none'; renderTrening(); }
+
+        renderTrening(); renderCatalog(); renderCalendar();
+    </script>
+</body>
+</html>
